@@ -1,3 +1,6 @@
+from io import StringIO
+
+from django.core.management import call_command
 from django.db.models import Count
 from openpyxl import Workbook
 
@@ -310,3 +313,10 @@ def get_elenco_soci_xls(user) -> Workbook:
             ]
         )
     return wb
+
+
+def get_database_json() -> str:
+    """Dump all data of the `avis` app (not users) as JSON, like `dumpdata avis`."""
+    out = StringIO()
+    call_command("dumpdata", "avis", indent=2, stdout=out)
+    return out.getvalue()

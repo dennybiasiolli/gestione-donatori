@@ -65,4 +65,9 @@ urlpatterns = [
         views.export_elenco_soci,
         name="export-elenco-soci",
     ),
+    path(
+        "export-database-json/",
+        views.export_database_json,
+        name="export-database-json",
+    ),
 ]

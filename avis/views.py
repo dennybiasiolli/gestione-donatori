@@ -37,7 +37,7 @@ from .calls import (
     parse_ultimo,
 )
 from .forms import DonazioneForm
-from .functions import get_dati_statistici, get_elenco_soci_xls
+from .functions import get_database_json, get_dati_statistici, get_elenco_soci_xls
 from .models import CallLog, Donatore, Donazione, Sesso, Sezione, StatoDonatore
 
 
@@ -775,3 +775,11 @@ def export_elenco_soci(request):
         response = HttpResponse(stream)
         response["Content-Disposition"] = 'attachment; filename="Elenco soci.xlsx"'
         return response
+
+
+@require_http_methods(["GET"])
+@user_passes_test(lambda user: user.is_superuser)
+def export_database_json(request):
+    response = HttpResponse(get_database_json(), content_type="application/json")
+    response["Content-Disposition"] = 'attachment; filename="gestione-donatori.json"'
+    return response

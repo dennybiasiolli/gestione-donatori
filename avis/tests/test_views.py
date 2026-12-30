@@ -1,7 +1,12 @@
+import json
+
 import pytest
+from django.contrib.auth import get_user_model
 from django.urls import reverse
 
 from avis.models import Donatore, Donazione
+
+User = get_user_model()
 
 pytestmark = pytest.mark.django_db
 
@@ -187,3 +192,51 @@ def test_elenco_stampa_includes_inactive_donors(
     assert inattivo in object_list
     assert donatore not in object_list
     assert "Elenco stampa" in response.content.decode()
+
+
+@pytest.fixture
+def superuser(db):
+    return User.objects.create_superuser(
+        username="testadmin", password="testpass", email="admin@test.com"
+    )
+
+
+def test_export_database_json_anonymous_redirects_to_login(client):
+    response = client.get(reverse("export-database-json"))
+    assert response.status_code == 302
+    assert response["Location"].startswith(reverse("login"))
+
+
+def test_export_database_json_staff_not_superuser_is_denied(
+    client, staff_user, donatore
+):
+    client.force_login(staff_user)
+    response = client.get(reverse("export-database-json"))
+    assert response.status_code == 302
+    assert response["Location"].startswith(reverse("login"))
+
+
+def test_export_database_json_superuser_downloads_avis_data(
+    client, superuser, donatore
+):
+    client.force_login(superuser)
+    response = client.get(reverse("export-database-json"))
+    assert response.status_code == 200
+    assert response["Content-Type"] == "application/json"
+    assert "attachment" in response["Content-Disposition"]
+    assert ".json" in response["Content-Disposition"]
+    data = json.loads(response.content)
+    models = {item["model"] for item in data}
+    assert "avis.donatore" in models
+    assert any(
+        item["model"] == "avis.donatore" and item["fields"]["cognome"] == "Rossi"
+        for item in data
+    )
+    # users and password hashes are not part of the export
+    assert not any(m.startswith("auth.") for m in models)
+
+
+def test_export_database_json_rejects_post(client, superuser):
+    client.force_login(superuser)
+    response = client.post(reverse("export-database-json"))
+    assert response.status_code == 405
